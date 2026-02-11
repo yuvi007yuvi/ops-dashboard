@@ -29,6 +29,7 @@ const DateInput = ({ label, value, onChange }) => (
 
 const Dashboard = ({ data }) => {
     const dashboardRef = React.useRef(null);
+    const tableRef = React.useRef(null);
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
     const [propertyType, setPropertyType] = useState('All');
@@ -136,6 +137,47 @@ const Dashboard = ({ data }) => {
         }
     };
 
+    const handleDownloadTablePDF = async () => {
+        const element = tableRef.current;
+        if (!element) return;
+
+        try {
+            const canvas = await html2canvas(element, {
+                scale: 2, // High resolution
+                useCORS: true,
+                logging: false,
+                backgroundColor: '#ffffff'
+            });
+
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF({
+                orientation: 'landscape',
+                unit: 'mm',
+                format: 'a4',
+            });
+
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            const imgProperties = pdf.getImageProperties(imgData);
+            const imgWidth = imgProperties.width;
+            const imgHeight = imgProperties.height;
+
+            // Calculate ratio to fit page
+            const ratio = Math.min(pdfWidth / imgWidth, pdfHeight / imgHeight);
+            const finalWidth = imgWidth * ratio;
+            const finalHeight = imgHeight * ratio;
+
+            // Center the image
+            const x = (pdfWidth - finalWidth) / 2;
+            const y = (pdfHeight - finalHeight) / 2;
+
+            pdf.addImage(imgData, 'PNG', x, y, finalWidth, finalHeight);
+            pdf.save(`Ward_Performance_Matrix_${new Date().toISOString().split('T')[0]}.pdf`);
+        } catch (error) {
+            console.error('Error generating Table PDF:', error);
+        }
+    };
+
     if (!data) {
         return <div className="loading">Loading dashboard data...</div>;
     }
@@ -144,7 +186,7 @@ const Dashboard = ({ data }) => {
         <div className="dashboard-container" ref={dashboardRef}>
             <header className="dashboard-header glass-panel">
                 <div className="header-content" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <img src="/nagar-nigam.png" alt="Nagar Nigam Logo" style={{ height: '50px' }} />
+                    <img src="/nagar-nigam.png" alt="Nagar Nigam Logo" style={{ height: '80px' }} />
                     <div style={{ textAlign: 'center' }}>
                         <h1>Integrated Operations Performance Report</h1>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -156,7 +198,7 @@ const Dashboard = ({ data }) => {
                             )}
                         </div>
                     </div>
-                    <img src="/NatureGreen_Logo.png" alt="Nature Green Logo" style={{ height: '50px' }} />
+                    <img src="/NatureGreen_Logo.png" alt="Nature Green Logo" style={{ height: '80px' }} />
                 </div>
 
                 {/* Filters in Header */}
@@ -215,6 +257,16 @@ const Dashboard = ({ data }) => {
                             }}
                         >
                             <FileText size={16} /> Export PDF
+                        </button>
+                        <button
+                            onClick={handleDownloadTablePDF}
+                            style={{
+                                display: 'flex', alignItems: 'center', gap: '0.5rem',
+                                padding: '0.5rem 1rem', background: '#10b981', color: 'white',
+                                border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: '500'
+                            }}
+                        >
+                            <FileText size={16} /> Export Table Only
                         </button>
                     </div>
                 </div>
@@ -293,49 +345,86 @@ const Dashboard = ({ data }) => {
             </section>
 
             {/* Ward Matrix Table */}
-            <section className="table-section glass-panel">
+            <section className="table-section glass-panel" ref={tableRef}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1rem' }}>
-                    <img src="/nagar-nigam.png" alt="Nagar Nigam Logo" style={{ height: '40px' }} />
+                    <img src="/nagar-nigam.png" alt="Nagar Nigam Logo" style={{ height: '80px' }} />
                     <div style={{ textAlign: 'center' }}>
                         <h2 style={{ margin: 0 }}>Ward Performance Matrix</h2>
                         <h4 style={{ margin: '5px 0 0', color: '#666', fontWeight: 'normal' }}>Department: UCC & Operations</h4>
                     </div>
-                    <img src="/NatureGreen_Logo.png" alt="Nature Green Logo" style={{ height: '40px' }} />
+                    <img src="/NatureGreen_Logo.png" alt="Nature Green Logo" style={{ height: '80px' }} />
+                </div>
+
+                {/* Executive Summary Cards in Table Header */}
+                <div className="kpi-grid" style={{ marginBottom: '1.5rem', gridTemplateColumns: 'repeat(4, 1fr)' }}>
+                    <KPI_CARD
+                        title="MAPPED KYC PROPERTY"
+                        value={stats.totalKyc.toLocaleString()}
+                        subtext="Total Registered"
+                        icon={Activity}
+                        type="neutral"
+                    />
+                    <KPI_CARD
+                        title="POI Coverage"
+                        value={`${stats.avgCov}%`}
+                        subtext={stats.avgCov < 60 ? "Critical Status" : "Stable Status"}
+                        icon={TrendingUp}
+                        type={stats.avgCov >= 75 ? "success" : stats.avgCov < 60 ? "critical" : "warning"}
+                    />
+                    <KPI_CARD
+                        title="Payment Compliance"
+                        value={`${stats.avgUcc}%`}
+                        subtext={`₹${stats.totalColl.toLocaleString()} Collected`}
+                        icon={DollarSign}
+                        type={stats.avgUcc >= 50 ? "success" : stats.avgUcc < 20 ? "critical" : "warning"}
+                    />
+                    <KPI_CARD
+                        title="Total Transactions"
+                        value={stats.totalReceipts.toLocaleString()}
+                        subtext="Receipts Generated"
+                        icon={Calendar}
+                        type="neutral"
+                    />
                 </div>
                 <div className="table-responsive">
                     <table>
                         <thead>
-                            <tr>
-                                <th rowSpan="3">Ward No.</th>
-                                <th rowSpan="3">Ward Name</th>
-                                <th colSpan="4" style={{ textAlign: 'center', background: '#e0f2fe' }}>OPERATIONS DEPT.</th>
-                                <th colSpan="7" style={{ textAlign: 'center', background: '#f0fdf4' }}>UCC DEPT.</th>
+                            <tr style={{ color: 'white' }}>
+                                <th rowSpan="3" style={{ background: '#312e81', color: 'white', fontWeight: 'bold', verticalAlign: 'middle', borderRight: '1px solid black' }}>Ward No.</th>
+                                <th rowSpan="3" style={{ background: '#312e81', color: 'white', fontWeight: 'bold', verticalAlign: 'middle', borderRight: '1px solid black' }}>Ward Name</th>
+                                <th colSpan="6" style={{ textAlign: 'center', background: '#1e3a8a', color: 'white', fontWeight: 'bold', borderLeft: '1px solid black', borderRight: '1px solid black' }}>OPERATIONS DEPT.</th>
+                                <th colSpan="7" style={{ textAlign: 'center', background: '#064e3b', color: 'white', fontWeight: 'bold', borderLeft: '1px solid black' }}>UCC DEPT.</th>
                             </tr>
                             <tr>
                                 {/* Operations Sub-header */}
-                                <th colSpan="3" style={{ textAlign: 'center' }}>MAPPED KYC PROPERTY</th>
-                                <th rowSpan="2">POI Coverage</th>
+                                <th colSpan="3" style={{ textAlign: 'center', background: '#2563eb', color: 'white', fontWeight: 'bold', borderLeft: '1px solid black', borderRight: '1px solid black' }}>MAPPED KYC PROPERTY</th>
+                                <th colSpan="3" style={{ textAlign: 'center', background: '#2563eb', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>POI ACTIVITY</th>
 
                                 {/* UCC Sub-header */}
-                                <th colSpan="3" style={{ textAlign: 'center' }}>Receipts</th>
-                                <th colSpan="3" style={{ textAlign: 'center' }}>Collection (₹)</th>
-                                <th rowSpan="2">Payment %</th>
+                                <th colSpan="3" style={{ textAlign: 'center', background: '#059669', color: 'white', fontWeight: 'bold', borderLeft: '1px solid black', borderRight: '1px solid black' }}>Receipts</th>
+                                <th colSpan="3" style={{ textAlign: 'center', background: '#059669', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Collection (₹)</th>
+                                <th rowSpan="2" style={{ background: '#059669', color: 'white', fontWeight: 'bold', verticalAlign: 'middle' }}>Payment %</th>
                             </tr>
                             <tr>
                                 {/* Sub-headers for Mapped */}
-                                <th style={{ fontSize: '0.8em', color: '#666' }}>Res.</th>
-                                <th style={{ fontSize: '0.8em', color: '#666' }}>Com.</th>
-                                <th style={{ fontSize: '0.8em', color: '#000' }}>Total</th>
+                                <th style={{ fontSize: '0.8em', background: '#3b82f6', color: 'white', fontWeight: 'bold', borderLeft: '1px solid black', borderRight: '1px solid black' }}>Res.</th>
+                                <th style={{ fontSize: '0.8em', background: '#3b82f6', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Com.</th>
+                                <th style={{ fontSize: '0.8em', background: '#3b82f6', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Total</th>
+
+                                {/* Sub-headers for POI */}
+                                <th style={{ fontSize: '0.8em', background: '#3b82f6', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Total</th>
+                                <th style={{ fontSize: '0.8em', background: '#3b82f6', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Covered</th>
+                                <th style={{ fontSize: '0.8em', background: '#3b82f6', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>%</th>
 
                                 {/* Sub-headers for Receipts */}
-                                <th style={{ fontSize: '0.8em', color: '#666' }}>Res.</th>
-                                <th style={{ fontSize: '0.8em', color: '#666' }}>Com.</th>
-                                <th style={{ fontSize: '0.8em', color: '#000' }}>Total</th>
+                                <th style={{ fontSize: '0.8em', background: '#10b981', color: 'white', fontWeight: 'bold', borderLeft: '1px solid black', borderRight: '1px solid black' }}>Res.</th>
+                                <th style={{ fontSize: '0.8em', background: '#10b981', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Com.</th>
+                                <th style={{ fontSize: '0.8em', background: '#10b981', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Total</th>
 
                                 {/* Sub-headers for Collection */}
-                                <th style={{ fontSize: '0.8em', color: '#666' }}>Res.</th>
-                                <th style={{ fontSize: '0.8em', color: '#666' }}>Com.</th>
-                                <th style={{ fontSize: '0.8em', color: '#000' }}>Total</th>
+                                <th style={{ fontSize: '0.8em', background: '#10b981', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Res.</th>
+                                <th style={{ fontSize: '0.8em', background: '#10b981', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Com.</th>
+                                <th style={{ fontSize: '0.8em', background: '#10b981', color: 'white', fontWeight: 'bold', borderRight: '1px solid black' }}>Total</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -352,6 +441,9 @@ const Dashboard = ({ data }) => {
                                         <td style={{ fontWeight: 'bold' }}>{row.kycCount}</td>
 
                                         {/* Coverage % */}
+                                        {/* Coverage Breakdown */}
+                                        <td style={{ color: '#666' }}>{row.covTotal ? row.covTotal.toLocaleString() : 0}</td>
+                                        <td style={{ color: '#666' }}>{row.covCovered ? row.covCovered.toLocaleString() : 0}</td>
                                         <td>
                                             <span className={`badge ${row.covPct >= 90 ? 'good' : row.covPct < 60 ? 'bad' : 'mid'}`}>
                                                 {row.covPct}%
@@ -367,6 +459,9 @@ const Dashboard = ({ data }) => {
                                         <td style={{ color: '#666' }}>₹{row.uccRes ? row.uccRes.toLocaleString() : '0'}</td>
                                         <td style={{ color: '#666' }}>₹{row.uccCom ? row.uccCom.toLocaleString() : '0'}</td>
                                         <td style={{ fontWeight: 'bold' }}>₹{row.uccCollected.toLocaleString()}</td>
+
+                                        {/* Pending */}
+
 
                                         {/* Payment % */}
                                         <td>
@@ -388,6 +483,9 @@ const Dashboard = ({ data }) => {
                                 <td>{_.sumBy(aggregatedData, 'kycCount')}</td>
 
                                 {/* Coverage */}
+                                {/* Coverage Totals */}
+                                <td style={{ fontSize: '0.85em' }}>{_.sumBy(aggregatedData, 'covTotal').toLocaleString()}</td>
+                                <td style={{ fontSize: '0.85em' }}>{_.sumBy(aggregatedData, 'covCovered').toLocaleString()}</td>
                                 <td>{stats.avgCov}%</td>
 
                                 {/* Receipts Totals */}
@@ -399,6 +497,9 @@ const Dashboard = ({ data }) => {
                                 <td>₹{_.sumBy(aggregatedData, 'uccRes').toLocaleString()}</td>
                                 <td>₹{_.sumBy(aggregatedData, 'uccCom').toLocaleString()}</td>
                                 <td>₹{stats.totalColl.toLocaleString()}</td>
+
+                                {/* Pending Total */}
+
 
                                 {/* Payment % */}
                                 <td>{stats.avgUcc}%</td>

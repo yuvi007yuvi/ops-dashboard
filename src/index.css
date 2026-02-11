@@ -271,30 +271,35 @@ p {
 table {
   width: 100%;
   border-collapse: collapse;
-  /* Ensure borders share space */
   font-size: 0.85rem;
   font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-  /* Excel-ish font */
   background: white;
+  border: 1px solid black;
+  /* Black border */
 }
 
 th {
-  text-align: left;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #d1d5db;
-  border-bottom: 2px solid #b1b5bb;
+  text-align: center;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid black;
+  /* Black border */
   background-color: #f3f4f6;
-  /* Light gray header */
   color: #374151;
   font-weight: 600;
-  white-space: nowrap;
+  vertical-align: middle;
+  font-size: 0.75rem;
+  white-space: normal;
+  /* Allow wrapping */
 }
 
 td {
-  padding: 0.4rem 0.75rem;
-  border: 1px solid #e5e7eb;
-  /* Cell borders */
+  padding: 0.3rem 0.5rem;
+  border: 1px solid black;
+  /* Black border */
   color: #1f2937;
+  font-size: 0.75rem;
+  text-align: center;
+  /* Center data by default */
 }
 
 .badge {
